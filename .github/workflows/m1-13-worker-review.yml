@@ -36,6 +36,21 @@ jobs:
           opt-level = 2
           PROFILE
           cmp "$RUNNER_TEMP/base" "$RUNNER_TEMP/optimized"
+      - name: 用主仓锁定的 serde_json 核对原始报告读写
+        working-directory: cm
+        run: |
+          sh xtask/src/ci/jobs.sh
+          mkdir -p xtask/src/bin
+          cat > xtask/src/bin/report_roundtrip.rs <<'RS'
+          use std::io::{self, Read};
+          fn main() {
+              let mut data = Vec::new();
+              io::stdin().read_to_end(&mut data).unwrap();
+              let row: serde_json::Value = serde_json::from_slice(&data).unwrap();
+              serde_json::to_writer_pretty(io::stdout(), &row).unwrap();
+          }
+          RS
+          sh xtask/src/ci/jobs.sh -- cargo build --locked -p xtask --bin report_roundtrip
       - name: 比对作业、缓存、程序身份和实跑开销
         env:
           GH_TOKEN: ${{ github.token }}

@@ -65,7 +65,15 @@ def check_run(run_id, controller, sha):
             and raw["run_id"] == run_id and raw["attempt"] == 1 and plan["cache"]["write"] is False
             and raw["cache_write"] is False and all(v["status"] == "not_allowed" for v in raw["save"].values()),
             "派发和缓存边界")
-    require(raw["performance"] == document(raw, "worker") and compact == summary(raw["performance"]), "汇总原件")
+    # 汇总由 Python 直接写出，worker 的完整报告由 Rust 解析后再写出。
+    measured = document(raw, "worker")
+    require(compact == summary(measured), "Python 汇总原件")
+    stored = json.loads(subprocess.check_output(["cm/target/debug/report_roundtrip"],
+                        input=json.dumps(measured, ensure_ascii=False, allow_nan=False).encode()))
+    require(raw["performance"] == stored, "Rust 持久化原件")
+    rate = measured["caches"]["sccache"]
+    require(rate["requests"] > 0 and rate["rate"] == rate["hits"] / rate["requests"], "原始命中率")
+    print("cache evidence", run_id, rate["hits"], rate["requests"], rate["rate"], stored["caches"]["sccache"]["rate"])
     test, = raw["rust_tests"]
     ev = test["evidence"]
     programs = raw["programs"]
