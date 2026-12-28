@@ -46,24 +46,6 @@ def review(row):
     return dict(origin=row, before=before)
 
 
-def sample(a, b):
-    assert len(a) == len(b)
-    count = 0
-    first = []
-    last = None
-    for start in range(0, len(a), 4096):
-        x, y = a[start:start+4096], b[start:start+4096]
-        if x == y:
-            continue
-        for i, (u, v) in enumerate(zip(x, y), start):
-            if u != v:
-                if (last is None or i - last >= 16) and len(first) < 15:
-                    first.append(i)
-                count += 1
-                last = i
-    return dict(bytes=count, first=first, last=last)
-
-
 def section(data, name):
     b = data["before"]["sections"][name]
     with (Path(str(data["origin"]["id"])) / "cm").open("rb") as f:
@@ -71,31 +53,20 @@ def section(data, name):
         return f.read(b["size"])
 
 
-def names(data):
-    return set(section(data, ".strtab").split(b"\0"))
-
-
-def locations(data, offsets):
-    binary = Path(str(data["origin"]["id"])) / "cm"
-    layout = subprocess.check_output(["readelf", "-SW", binary], text=True)
-    base = int(re.search(r"\]\s+\.text\s+PROGBITS\s+([\da-f]+)", layout)[1], 16)
-    records = subprocess.check_output(["addr2line", "-C", "-f", "-e", binary, *[hex(base+x) for x in offsets]],
-                                      text=True, errors="replace").splitlines()
-    found = []
-    for fun, loc in zip(records[::2], records[1::2]):
-        parts = re.findall(r"(?<![\w])([a-zA-Z][\w]{1,48})::", fun)[:3]
-        line = re.search(r"([a-zA-Z0-9_.-]{1,60}\.(?:rs|c|cc|cpp|h):[0-9]+)", loc)
-        found.append(dict(scope=parts, source=line[1] if line else None,
-                          identity=hashlib.sha256(fun.encode()).hexdigest()))
-    return found
+def probe(data):
+    result = {}
+    for name, offsets in {".text": [76229], ".data.rel.ro": [1896, 2000, 2104, 2208, 2312, 2416, 2520]}.items():
+        raw = section(data,name)
+        values = []
+        for offset in offsets:
+            # 只输出发行基准或两次运行时间附近的数字，隐藏其余字节。
+            for pos in range(offset-3,offset+1):
+                v = int.from_bytes(raw[pos:pos+4], "little")
+                if v == 1796775034 or 1798455800 <= v <= 1798461300:
+                    values.append(dict(pos=pos, epoch=v))
+        result[name] = dict(matches=values, pinned=raw.count((1796775034).to_bytes(4, "little")))
+    return result
 
 
 a, b = [review(row) for row in [{"id":18048635167,"digest":"f5581e86afb2b6292739c455b2422c8dc5ee2a55ed50be37e357965fc6c13624","host":"cc349a929d567ab8ecb0fa2da61c3f40258b343d001fe5402983b584c11b0ece","size":1744909528,"run":52281460930},{"id":18049772713,"digest":"8f34e39c1631cc2804c32bd791a0184e1260e0d9ed5769aaa1f642d03be704e8","host":"aef408f521ddc81eb42dfef703f356aa7c096cca0fea224ad063c8712179f9bd","size":1744909544,"run":52287628974}]]
-ranges = {s:sample(section(a,s),section(b,s)) for s in [".text",".data.rel.ro"]}
-x, y = names(a), names(b)
-new, old = x-y, y-x
-normal = lambda v: {re.sub(rb"\.llvm\.[0-9]+", b".llvm.number", name) for name in v}
-changed = {"only_a":len(new), "only_b":len(old), "llvm_numeric_suffix_only":normal(new)==normal(old)}
-offsets = ranges[".text"]["first"]
-Path("sections.json").write_text(json.dumps(dict(ranges=ranges, symbols=changed, a=locations(a, offsets),
-                                                 b=locations(b, offsets)), indent=2))
+Path("sections.json").write_text(json.dumps(dict(a=probe(a), b=probe(b)), indent=2))
