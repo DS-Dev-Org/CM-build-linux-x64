@@ -1,0 +1,29 @@
+name: M1-16 只读核对两次标准构建
+on:
+  push:
+    branches: [validation/m1-16-sections]
+permissions:
+  actions: read
+  contents: read
+cache-mode: none
+jobs:
+  sections:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: 只下载两份指定工件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18048635167/zip" > 18048635167.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18049772713/zip" > 18049772713.zip
+      - run: python3 -I -B xtask/src/ci/inspect_sections.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sections
+          path: sections.json
+          retention-days: 14
+          if-no-files-found: error
