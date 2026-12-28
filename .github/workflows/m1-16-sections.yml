@@ -18,8 +18,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18048635167/zip" > 18048635167.zip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18049772713/zip" > 18049772713.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18068492268/zip" > 18068492268.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18067839478/zip" > 18067839478.zip
       - run: python3 -I -B xtask/src/ci/inspect_sections.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

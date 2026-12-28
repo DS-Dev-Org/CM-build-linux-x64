@@ -26,7 +26,7 @@ def inspect(binary):
             assert name not in rows and start + n <= len(image)
             rows[name] = dict(size=n, offset=start, loaded="A" in flags,
                               sha256=hashlib.sha256(memoryview(image)[start:start+n]).hexdigest())
-    assert ".text" in rows and ".debug_line" in rows and ".note.gnu.build-id" in rows
+    assert ".text" in rows and ".debug_line" not in rows and ".gnu_debuglink" in rows and ".note.gnu.build-id" in rows
     return dict(file_sha256=sha(binary), size=binary.stat().st_size, sections=rows)
 
 
@@ -46,27 +46,22 @@ def review(row):
     return dict(origin=row, before=before)
 
 
-def section(data, name):
-    b = data["before"]["sections"][name]
-    with (Path(str(data["origin"]["id"])) / "cm").open("rb") as f:
-        f.seek(b["offset"])
-        return f.read(b["size"])
-
-
-def probe(data):
+def probe(row):
+    data = review(row)
     result = {}
-    for name, offsets in {".text": [76229], ".data.rel.ro": [1896, 2000, 2104, 2208, 2312, 2416, 2520]}.items():
-        raw = section(data,name)
-        values = []
-        for offset in offsets:
-            # 只输出发行基准或两次运行时间附近的数字，隐藏其余字节。
-            for pos in range(offset-3,offset+1):
-                v = int.from_bytes(raw[pos:pos+4], "little")
-                if v == 1796775034 or 1798455800 <= v <= 1798461300:
-                    values.append(dict(pos=pos, epoch=v))
-        result[name] = dict(matches=values, pinned=raw.count((1796775034).to_bytes(4, "little")))
-    return result
+    with (Path(str(row["id"])) / "cm").open("rb") as f:
+        for name in (".text", ".data.rel.ro"):
+            section = data["before"]["sections"][name]
+            f.seek(section["offset"])
+            raw = f.read(section["size"])
+            offsets = [m.start() for m in re.finditer(re.escape((1796775034).to_bytes(4, "little")), raw)]
+            result[name] = dict(positions=offsets, sha256=section["sha256"])
+    return dict(origin=row, sections=result)
 
 
-a, b = [review(row) for row in [{"id":18048635167,"digest":"f5581e86afb2b6292739c455b2422c8dc5ee2a55ed50be37e357965fc6c13624","host":"cc349a929d567ab8ecb0fa2da61c3f40258b343d001fe5402983b584c11b0ece","size":1744909528,"run":52281460930},{"id":18049772713,"digest":"8f34e39c1631cc2804c32bd791a0184e1260e0d9ed5769aaa1f642d03be704e8","host":"aef408f521ddc81eb42dfef703f356aa7c096cca0fea224ad063c8712179f9bd","size":1744909544,"run":52287628974}]]
-Path("sections.json").write_text(json.dumps(dict(a=probe(a), b=probe(b)), indent=2))
+a, b = [probe(row) for row in [{"id":18068492268,"digest":"0c568979f1551a3d75191550ac2b5a514a3d5d1d32cd131e49c486e262b48779","host":"c9d67687e65811bf74d464b5eeb945024a674a2d564cddea81d7d296d0faf53c","size":330792888,"run":52331530542},{"id":18067839478,"digest":"33d3baabec94e23dda2be0bfcec4e294bfa3aeee677a2034e2d26da5c7a5df30","host":"c9d67687e65811bf74d464b5eeb945024a674a2d564cddea81d7d296d0faf53c","size":330792888,"run":52331514989}]]
+Path("sections.json").write_text(json.dumps(dict(a=a, b=b), indent=2))
+assert a["origin"]["host"] == b["origin"]["host"] and a["sections"] == b["sections"]
+assert a["sections"][".text"]["positions"]
+data = a["sections"][".data.rel.ro"]["positions"]
+assert any(all(first + 104 * i in data for i in range(7)) for first in data)
