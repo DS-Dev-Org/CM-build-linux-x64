@@ -50,18 +50,26 @@ def probe(row):
     data = review(row)
     result = {}
     with (Path(str(row["id"])) / "cm").open("rb") as f:
-        for name in (".text", ".data.rel.ro"):
+        for name in (".text", ".data.rel.ro", ".rodata"):
             section = data["before"]["sections"][name]
             f.seek(section["offset"])
             raw = f.read(section["size"])
-            offsets = [m.start() for m in re.finditer(re.escape((1796775034).to_bytes(4, "little")), raw)]
-            result[name] = dict(positions=offsets, sha256=section["sha256"])
+            stats = dict(size=len(raw), sha256=section["sha256"])
+            if name == ".rodata":
+                # 只公开分类计数与后缀集合摘要，不公开路径或任意二进制内容。
+                paths = re.findall(rb"(cm-cold-cargo|\.cargo)/(registry/src|git/checkouts)/([a-zA-Z0-9_.+/-]+?\.rs)", raw)
+                suffixes = sorted(src + b"/" + name for _, src, name in paths)
+                stats.update(cold=sum(home == b"cm-cold-cargo" for home, _, _ in paths),
+                             regular=sum(home == b".cargo" for home, _, _ in paths),
+                             distinct=len(set(suffixes)),
+                             suffixes_sha256=hashlib.sha256(b"\0".join(suffixes)).hexdigest())
+            else:
+                stats["positions"] = [m.start() for m in re.finditer(re.escape((1796775034).to_bytes(4, "little")), raw)]
+            result[name] = stats
     return dict(origin=row, sections=result)
 
 
-a, b = [probe(row) for row in [{"id":18068492268,"digest":"0c568979f1551a3d75191550ac2b5a514a3d5d1d32cd131e49c486e262b48779","host":"c9d67687e65811bf74d464b5eeb945024a674a2d564cddea81d7d296d0faf53c","size":330792888,"run":52331530542},{"id":18067839478,"digest":"33d3baabec94e23dda2be0bfcec4e294bfa3aeee677a2034e2d26da5c7a5df30","host":"c9d67687e65811bf74d464b5eeb945024a674a2d564cddea81d7d296d0faf53c","size":330792888,"run":52331514989}]]
-Path("sections.json").write_text(json.dumps(dict(a=a, b=b), indent=2))
-assert a["origin"]["host"] == b["origin"]["host"] and a["sections"] == b["sections"]
-assert a["sections"][".text"]["positions"]
-data = a["sections"][".data.rel.ro"]["positions"]
-assert any(all(first + 104 * i in data for i in range(7)) for first in data)
+a, b = [probe(row) for row in [{"id":18068492268,"digest":"0c568979f1551a3d75191550ac2b5a514a3d5d1d32cd131e49c486e262b48779","host":"c9d67687e65811bf74d464b5eeb945024a674a2d564cddea81d7d296d0faf53c","size":330792888,"run":52331530542},{"id":18070610227,"digest":"011bdade6aeeaa42e3df47134bb5db5870f781ac54c5b58051ffc9459974a69b","host":"14366f4bc36d6ae3dd0dea936c5c9eb1c323969a4af6a7028cde9a8660b1034d","size":330768312,"run":52331533904}]]
+Path("sections.json").write_text(json.dumps(dict(cold=a, rebuild=b), indent=2))
+assert a["origin"]["host"] != b["origin"]["host"]
+assert all(x["sections"][".rodata"]["size"] > 0 for x in (a, b))
