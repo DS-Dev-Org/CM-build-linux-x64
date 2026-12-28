@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: DS-Dev-Org/CM
-          ref: 33b4fc14bc91fc1a405ab519abbc10a0ef42417c
+          ref: 822155fec928a2d16d69713205c76fd7eaa04758
           path: cm
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
