@@ -6,7 +6,7 @@ permissions:
   contents: read
 cache-mode: none
 env:
-  CM_SOURCE: 33eb94f532f69de4caf21f07d9719cea6c8965d1
+  CM_SOURCE: 7a30271fb9d222e9d48680b16fdededb743714d0
   UPSTREAM: e238de1bcd1053af0d24da373a37391f5dd4df63
 jobs:
   dynamic:
