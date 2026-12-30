@@ -1,12 +1,12 @@
-name: M1-18 Linux x64 静态主程序单项冷验收
+name: M1-18 Linux x64 核对共享工作进程的静态主程序
 on:
   push:
-    branches: [validation/m1-18-musl-linux-x64]
+    branches: [validation/m1-18-switch-linux-x64]
 permissions:
   contents: read
 cache-mode: none
 env:
-  CM_SOURCE: 7a30271fb9d222e9d48680b16fdededb743714d0
+  CM_SOURCE: 684aa6a6a94b6c773cf948b2bdd6cff2d3b560ca
   UPSTREAM: e238de1bcd1053af0d24da373a37391f5dd4df63
 jobs:
   static:
@@ -39,7 +39,6 @@ jobs:
         working-directory: cm
         run: |
           cargo xtask ci prepare linux-x64
-          rustup target add --toolchain 1.99.1 "$TARGET"
           cargo_home="$GITHUB_WORKSPACE/.cargo-home"
           mkdir -p "$cargo_home/bin"
           : > "$cargo_home/config.toml"
@@ -56,6 +55,17 @@ jobs:
       - uses: ./.github/actions/setup-rusty-v8
         with:
           target: x86_64-unknown-linux-musl
+      - name: 确认真实 CLI 的工作进程特性和锁定的依赖方向
+        working-directory: cm
+        run: |
+          test "$(git rev-parse HEAD)" = "$CM_SOURCE"
+          mkdir -p target/musl-host
+          git rev-parse HEAD > target/musl-host/source
+          (cd target/upstream/codex/codex-rs && cargo tree --locked -p codex-cli --target "$TARGET" -e features -i cm-runtime --prefix none) > target/musl-host/features
+          for edge in 'cm-codex ' 'cm-cli feature "shared-host"' 'cm-runtime feature "shared-host"'; do
+            grep -F "$edge" target/musl-host/features
+          done
+          if grep -F 'feature "gnu-migration"' target/musl-host/features; then exit 1; fi
       - name: 发行编译与 ELF、沙箱、许可核验
         working-directory: cm
         env:
