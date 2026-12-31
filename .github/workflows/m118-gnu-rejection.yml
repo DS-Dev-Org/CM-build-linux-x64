@@ -1,0 +1,71 @@
+name: M1-18 Linux x64 核验 M1-16 旧 GNU 程序拒绝路径
+on:
+  push:
+    branches: [validation/m1-18-linux-x64-release]
+    paths: [.github/workflows/m118-gnu-rejection.yml]
+permissions:
+  contents: read
+  actions: read
+cache-mode: none
+jobs:
+  legacy:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: DS-Dev-Org/CM
+          ref: 7fbe4a07a6b42074bedb86bf4376ccff0f4b6fe7
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18097964580'
+          run-id: '52403908806'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: old
+      - name: 验证旧件摘要，拒绝同名和二次封装件
+        run: |
+          echo '75572d26c24e38a14e5d78733f0571abdd36916c94916d28a5f3f2de10a8456a  old/host.bin' | sha256sum -c -
+          test "$(stat -c %s old/host.bin)" = 330798008
+          python3 -I -B - <<'PY'
+          from pathlib import Path
+          import json
+          import os
+          import sys
+          import tarfile
+          sys.path.insert(0, str(Path("xtask/src/ci/linux").resolve()))
+          from release import check_linux_program, elf
+
+          binary = Path("old/host.bin")
+          result = dict(source="822155fec928a2d16d69713205c76fd7eaa04758", run=52403908806, attempt=1, artifact=18097964580,
+                        sha256=elf.digest(binary), current="5078e8a34603c1d8397b193c93e0d900f269d942", rejected=[])
+          assert 'libc.so.6' in elf.read(binary)
+          binary.rename("cm")
+          with tarfile.open("cm-linux-x64.tar.gz", "x:gz", compresslevel=1) as tar:
+              tar.add("cm", arcname="bin/cm")
+          with tarfile.open("cm-linux-x64.tar.gz") as tar:
+              tar.extractall("repacked", filter="data")
+          for path in (Path("cm"), Path("repacked/bin/cm")):
+              assert elf.digest(path) == result["sha256"]
+              for guard, args in ((check_linux_program, ("linux-x64",)), (elf.static, ())):
+                  try:
+                      guard(path, *args)
+                  except ValueError as error:
+                      assert "同架构静态程序" in str(error) or "dynamic dependency" in str(error)
+                      result["rejected"].append([str(path),guard.__name__,str(error)])
+                  else:
+                      raise AssertionError("accepted GNU")
+          assert len(result["rejected"]) == 4
+          print(result)
+          Path("rejected.json").write_text(json.dumps(result, indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: refusal-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            rejected.json
