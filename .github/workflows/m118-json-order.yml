@@ -1,0 +1,89 @@
+name: M1-18 Linux x64 工作进程对象顺序特性对照
+on:
+  push:
+    branches: [validation/m1-18-linux-x64-worker-check]
+    paths: [.github/workflows/m118-json-order.yml]
+permissions:
+  contents: read
+  actions: read
+cache-mode: none
+jobs:
+  trace:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      PINNED: '{"translate.cmod":"ec64196bfc1bf0a93bb66b89cf9b065df62a40debf24b0994714df927b1a709c","fixtures.tar.gz":"18a187fbc8f11438a222ef746614288627824e59802432209fc12adc57daa2b6","release.json":"f10f8b6996788216d216a4a80d104f655cdd9f61354606becd55b7bfa1ea7905","cm-linux-x64.tar.gz":"9547007c2fb9046137e5d0892b9d494691be94ae8b9046398360cc5fa9b719a6"}'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: DS-Dev-Org/CM
+          ref: 3f36aa4d17681f86d4edf171ffc5e310a64f0cca
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18310222169'
+          run-id: '52917328472'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18310852235'
+          run-id: '52917328472'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18307828940'
+          run-id: '52911206999'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18308074476'
+          run-id: '52915248083'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: cases
+      - name: 仅在构建副本插入静态阶段名
+        run: |
+          cp cases/fixtures.tar.gz incoming/
+          python3 -I -B xtask/src/ci/linux/diagnose_worker.py instrument
+          python3 -I -B - <<'PY'
+          from pathlib import Path
+          lock = Path("Cargo.lock")
+          raw = lock.read_text()
+          head, tail = raw.split('name = "serde_json"')
+          old = 'dependencies = [\n "itoa",'
+          assert old in tail.split('[[package]]')[0]
+          lock.write_text(head + 'name = "serde_json"' + tail.replace(old, 'dependencies = [\n "indexmap",\n "itoa",', 1))
+          PY
+          mkdir target
+          image=rust:1.95.0-alpine@sha256:606fd313a0f49743ee2a7bd49a0914bab7deedb12791f3a846a34a4711db7ed2
+          docker run --rm --volume "$PWD:/src:ro" --volume "$PWD/target:/out" --workdir /src \
+            -e CARGO_TARGET_DIR=/tmp/cm-target "$image" sh -eu -c '
+              . ./xtask/src/ci/jobs.sh
+              target=x86_64-unknown-linux-musl
+              export RUSTFLAGS="-C target-feature=-crt-static"
+              CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none \
+                cargo build --locked --release --target "$target" --features shared-host,serde_json/preserve_order -p cm-runtime --bin cm-mod-host
+              cp "$CARGO_TARGET_DIR/$target/release/cm-mod-host" /out/worker
+            '
+          sudo chown "$(id -u):$(id -g)" target/worker
+          strip --strip-debug --strip-unneeded target/worker
+      - name: 原始 cm 分别走开发目录与真实安装
+        run: python3 -I -B -u xtask/src/ci/linux/diagnose_worker.py run
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trace-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            stages.json
