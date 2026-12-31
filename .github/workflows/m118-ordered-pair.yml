@@ -1,0 +1,141 @@
+name: M1-18 Linux x64 工作进程对象顺序特性对照
+on:
+  push:
+    branches: [validation/m1-18-linux-x64-worker-check]
+    paths: [.github/workflows/m118-ordered-pair.yml]
+permissions:
+  contents: read
+  actions: read
+cache-mode: none
+jobs:
+  trace:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      PINNED: '{"translate.cmod":"ec64196bfc1bf0a93bb66b89cf9b065df62a40debf24b0994714df927b1a709c","fixtures.tar.gz":"18a187fbc8f11438a222ef746614288627824e59802432209fc12adc57daa2b6","release.json":"f10f8b6996788216d216a4a80d104f655cdd9f61354606becd55b7bfa1ea7905","cm-linux-x64.tar.gz":"9547007c2fb9046137e5d0892b9d494691be94ae8b9046398360cc5fa9b719a6"}'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: DS-Dev-Org/CM
+          ref: 3f36aa4d17681f86d4edf171ffc5e310a64f0cca
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18310222169'
+          run-id: '52917328472'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18310852235'
+          run-id: '52917328472'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18307828940'
+          run-id: '52911206999'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: incoming
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '18308074476'
+          run-id: '52915248083'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: cases
+      - name: 仅在构建副本插入静态阶段名
+        run: |
+          cp cases/fixtures.tar.gz incoming/
+          python3 -I -B xtask/src/ci/linux/diagnose_worker.py instrument
+          mkdir target
+          git ls-files -z | tar --null -T - -cf target/input.tar
+          mkdir target/source
+          tar -xf target/input.tar -C target/source
+          sed -i 's/^serde_json.workspace = true$/serde_json = { workspace = true, features = ["preserve_order"] }/' target/source/crates/cm-runtime/Cargo.toml
+          grep -F 'preserve_order' target/source/crates/cm-runtime/Cargo.toml
+          image=rust:1.95.0-alpine@sha256:606fd313a0f49743ee2a7bd49a0914bab7deedb12791f3a846a34a4711db7ed2
+          docker run --rm --volume "$PWD/target/source:/src" --volume "$PWD/target:/out" --workdir /src \
+            -e CARGO_TARGET_DIR=/tmp/cm-target "$image" sh -eu -c '
+              . ./xtask/src/ci/jobs.sh
+              target=x86_64-unknown-linux-musl
+              cargo tree --target "$target" -p cm-runtime --features shared-host -e features > /out/features
+              grep -F "serde_json feature \"preserve_order\"" /out/features
+              export RUSTFLAGS="-C target-feature=-crt-static"
+              CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none \
+                cargo build --locked --release --target "$target" --features shared-host -p cm-runtime --bin cm-mod-host
+              cp "$CARGO_TARGET_DIR/$target/release/cm-mod-host" /out/worker
+            '
+          python3 -I -B - <<'PY'
+          import tomllib
+          from pathlib import Path
+          def packages(name):
+              return {(p["name"], p["version"], p.get("checksum")): set(p.get("dependencies", []))
+                      for p in tomllib.loads(Path(name).read_text())["package"]}
+          old = packages("Cargo.lock")
+          new = packages("target/source/Cargo.lock")
+          assert old.keys() == new.keys()
+          for key in old:
+              if old[key] != new[key]:
+                  print("changed feature edge", key[0], old[key] ^ new[key])
+                  assert key[0] == "serde_json" and new[key] == old[key] | {"indexmap", "foldhash"}
+          PY
+          sudo chown "$(id -u):$(id -g)" target/worker
+          strip --strip-debug --strip-unneeded target/worker
+      - name: 原始 cm 分别走开发目录与真实安装
+        run: |
+          python3 -I -B -u xtask/src/ci/linux/diagnose_worker.py run
+          python3 -I -B - <<'PY'
+          import sys, json, shutil, tempfile, tarfile, os
+          from pathlib import Path
+          sys.path[:0] = [str(Path(p).resolve()) for p in ("xtask/src/ci/linux", "integration/codex/tests")]
+          from release import verify_unpack, inventory, save
+          from lifecycle import hot_reload, restart
+          from management import check_management
+          from model_io import check_tools, check_resume, check_translation, check_budget
+          from statusbar import check_statusbar
+          from contextlib import redirect_stdout, redirect_stderr
+          controls = json.loads(Path("stages.json").read_bytes())
+          if not all(row["success"] and "ready" in row["stages"] for row in controls.values()):
+              sys.exit()
+          report = json.loads(Path("incoming/release.json").read_bytes())
+          with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+              base = Path(tmp)
+              root = base / "pkg"
+              verify_unpack(Path("incoming/cm-linux-x64.tar.gz"), root, report)
+              shutil.copyfile("target/worker", root / "bin/cm-mod-host")
+              save(root / "cm-runtime-files.json", inventory(root))
+              with tarfile.open("incoming/fixtures.tar.gz") as tar:
+                  tar.extractall(base / "fixtures", filter="data")
+              for test in [hot_reload, restart, check_resume, check_tools, check_management, check_translation, check_budget, check_statusbar]:
+                  try:
+                      with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+                          test(root / "bin/cm", base / "fixtures", **({"shared": True} if test == restart else {}))
+                      step = "ok"
+                  except Exception as exc:
+                      import traceback
+                      frame = traceback.extract_tb(exc.__traceback__)[-1]
+                      step = f"{frame.name}_{frame.lineno}"
+                      if "worker callback failed" in str(exc):
+                          step = "worker_callback_failed"
+                      if "preflight [worker]" in str(exc):
+                          step = "worker_preflight"
+                  controls[test.__name__] = step
+                  print(test.__name__, step, flush=True)
+                  save(Path("stages.json"), controls)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trace-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            stages.json
