@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: DS-Dev-Org/CM
-          ref: 429fcede4edaeeb0c8d28120d5b89eea3f19b809
+          ref: 3f36aa4d17681f86d4edf171ffc5e310a64f0cca
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
