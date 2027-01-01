@@ -17,17 +17,13 @@ from review import require
 from timeline import intervals, job_times, timestamp
 
 MAIN = "271b476b9fd194f3cf88adf6024bb7ce9abd0c80"
-BASE = "3e3fa34fce00801101870a06433bb6048039f4ef"
-CANDIDATE = "40e2dd727a5548265ba3c00c291cfb3629b56213"
+BASE = "40e2dd727a5548265ba3c00c291cfb3629b56213"
+CANDIDATE = "b2faaf6d2bbd0462f6c28f2b204f5b790e4420a8"
 WORKER = "f862bed206da730bb999b11f7553b8805baa2cbb"
 REPO = "DS-Dev-Org/CM-build-linux-x64"
 URL = f"repos/{REPO}/actions"
 PAIRS = [
-    [[{"id":52169048229,"created_at":"2026-12-27T20:45:51Z","jobs":[[161319560539,"2026-12-27T20:46:00Z","2026-12-27T20:46:35Z"],[161319831129,"2026-12-27T20:46:40Z","2026-12-27T20:47:13Z"]],"dispatch":[17999292513,"sha256:a056bdf0956664d628eecd276cf404f3ce260a66faaa4d60b217abcefe432071"]},52169203861],[{"id":52169058284,"created_at":"2026-12-27T20:45:57Z","jobs":[[161319590660,"2026-12-27T20:46:04Z","2026-12-27T20:46:36Z"],[161319838996,"2026-12-27T20:46:43Z","2026-12-27T20:47:23Z"]],"dispatch":[17999396995,"sha256:215fb013c48cda96b968655c67cbe84bdd62e67b9d8155bbcd6598d9847b7a66"]},52169223275]],
-    [[{"id":52171168641,"created_at":"2026-12-27T21:03:44Z","jobs":[[161326388672,"2026-12-27T21:03:51Z","2026-12-27T21:04:21Z"],[161326627456,"2026-12-27T21:04:28Z","2026-12-27T21:05:05Z"]],"dispatch":[18001050318,"sha256:043f976b204852c95d12d60e00b96c557f3111f904a3ac5d12b2c24932de7d1d"]},52171332289],[{"id":52171157930,"created_at":"2026-12-27T21:03:39Z","jobs":[[161326357152,"2026-12-27T21:03:48Z","2026-12-27T21:04:20Z"],[161326618270,"2026-12-27T21:04:26Z","2026-12-27T21:05:04Z"]],"dispatch":[17999618524,"sha256:4ac8fa0d37360b38890e100f1d7d62aca9cfd73dd40ac48805a6b561d87043a1"]},52171326104]],
-    [[{"id":52171179534,"created_at":"2026-12-27T21:03:49Z","jobs":[[161326422698,"2026-12-27T21:03:57Z","2026-12-27T21:04:32Z"],[161326699012,"2026-12-27T21:04:39Z","2026-12-27T21:05:22Z"]],"dispatch":[17999649509,"sha256:90921b38d2afd901e33e708ce22834bc5247df1e41ab31a81d4f0dcadb299e1c"]},52171367320],[{"id":52171190646,"created_at":"2026-12-27T21:03:55Z","jobs":[[161326464895,"2026-12-27T21:04:03Z","2026-12-27T21:04:34Z"],[161326714133,"2026-12-27T21:04:41Z","2026-12-27T21:05:20Z"]],"dispatch":[17999514113,"sha256:5edfeb66ff79fcfcaf8719bb8abb9eb9aacc110ac1345e9919c6d7385f8d03d6"]},52171363840]],
-    [[{"id":52171212216,"created_at":"2026-12-27T21:04:05Z","jobs":[[161326524765,"2026-12-27T21:04:12Z","2026-12-27T21:04:44Z"],[161326778382,"2026-12-27T21:04:49Z","2026-12-27T21:05:17Z"]],"dispatch":[18000687185,"sha256:b2aae1fdaa8024b16b0d5fbc2fb0329c81f41fe216374c113818c1f0f9832675"]},52171360820],[{"id":52171201183,"created_at":"2026-12-27T21:04:00Z","jobs":[[161326496200,"2026-12-27T21:04:08Z","2026-12-27T21:04:42Z"],[161326761787,"2026-12-27T21:04:48Z","2026-12-27T21:05:26Z"]],"dispatch":[18000207918,"sha256:ef68a5efda08c0f29c8b7a0c6c5697c042dff6153f9634fe008d8c39a763dad7"]},52171380817]],
-    [[{"id":52171223443,"created_at":"2026-12-27T21:04:10Z","jobs":[[161326557867,"2026-12-27T21:04:16Z","2026-12-27T21:04:43Z"],[161326772242,"2026-12-27T21:04:49Z","2026-12-27T21:05:24Z"]],"dispatch":[17999529898,"sha256:24a3fc82941834a511903a4b93d1eb811685f9dca95cff8045e1aacc1c93b56b"]},52171378180],[{"id":52171234646,"created_at":"2026-12-27T21:04:15Z","jobs":[[161326593449,"2026-12-27T21:04:22Z","2026-12-27T21:04:47Z"],[161326801526,"2026-12-27T21:04:54Z","2026-12-27T21:05:32Z"]],"dispatch":[17999384272,"sha256:97be4592e38ea9af829f7c351d6d6bb21894dde28f839bad1d6f882c578ec95d"]},52171392915]],
+    [[{"id":53119939265,"created_at":"2027-01-01T09:33:44Z","jobs":[[164492703075,"2027-01-01T09:33:47Z","2027-01-01T09:34:17Z"],[164492876618,"2027-01-01T09:34:18Z","2027-01-01T09:34:58Z"]],"dispatch":[18394066432,"sha256:ab1542b4fbcb1285fe6278d8c98850488b656bf1c187bf72a4bf95d64928fb11"]},53120063899],[{"id":53119939569,"created_at":"2027-01-01T09:33:44Z","jobs":[[164492703517,"2027-01-01T09:33:47Z","2027-01-01T09:34:19Z"],[164492891012,"2027-01-01T09:34:21Z","2027-01-01T09:35:01Z"]],"dispatch":[18393054255,"sha256:6c4c131d49f4cc529d0cc406ef98c9977a2aefe1a534d277190ac402e49322ad"]},53120067670]],
 ]
 
 
@@ -135,13 +131,17 @@ def sample(item, sha):
         issues.append("author-slots")
     inputs = execution_inputs(test["inputs"], "rust")
     require(digest(inputs) == test["effective"], "执行指纹")
-    linked, constant = {}, {}
-    for k,v in inputs.pop("binaries").items():
-        affected = k.split("::")[0] in ("cm-runtime","cm-cli","cargo-cm","aux-cargo-cm")
-        (linked if affected else constant)[k] = v
-    require(len(linked) == 17 and len(constant) == 7 and len(inputs["mods"]) == 1, "依赖范围")
-    constant["host"] = raw["programs"]["host"]["sha256"]
-    constant.update(inputs["mods"])
+    files = inputs.pop("binaries")
+    require(len(files) == 24 and len(inputs["mods"]) == 1, "测试程序和辅助程序范围")
+    files = files | inputs["mods"] | {"host": raw["programs"]["host"]["sha256"]}
+    require(len(files) == 26 and all("upload_error" not in p for p in raw["programs"].values()), "程序暂存")
+    transfers = raw["transfers"]
+    require(transfers["recovered_bytes"] == 0 and transfers["stage_and_verify_us"] > 0 and
+            transfers["staged_bytes"] == sum(p["size"] for p in raw["programs"].values()), "程序字节数")
+    measures = {k: raw["measurements"][k]["duration_us"] for k in ("setup","compile","test")}
+    times = {s["number"]: timestamp(s["completed_at"])-timestamp(s["started_at"])
+             for s in job["steps"] if s["number"] in (2,7,8,9,10,21,22) and s["conclusion"] == "success"}
+    require(len(times) == 7, "服务端步骤")
     worker = timing["jobs"][0]
     trigger = timestamp(controller["created_at"])
     end = worker["end"]
@@ -159,14 +159,15 @@ def sample(item, sha):
                    host=full["host"], rust=full["rust"], resources=row["resources"],
                    fixture=test["trace"]["fixture"], slots=slots, junit=test["sha256"], uuid=test["uuid"],
                    requests=row["compilation"]["workspace"], compiles=raw["compile_counts"],
-                   selection=test["counts"], execution=test["effective"], host_sha=constant["host"],
+                   selection=test["counts"], execution=test["effective"], host_sha=files["host"],
                    kernel=raw["environments"]["worker"]["audit"]["release"],
-                   linked=linked, constant=constant, restore=raw["restore"], caches=row["caches"])
+                   files=files, transfers=transfers, measures_us=measures, steps_s=times,
+                   restore=raw["restore"], caches=row["caches"])
     return dict(entry="worker", platform="linux-x64", pipeline="standard", scenario="warm", mode="rebuild",
-                experiment="test.zlib-rs.opt-level=2", source=BASE, revision=sha, baseline=MAIN,
+                experiment="xtask.dev.sha2.opt-level=3", source=BASE, revision=sha, baseline=MAIN,
                 assertions=digest(inputs), selection=inputs["selection"], case_inventory=digest(test["selection"]),
                 resources=["ubuntu-26.04",4,container], toolchain=digest(raw["environments"]["worker"]["tools"]),
-                artifacts=digest([constant, sorted(linked)]), cache=digest(raw["restore"]), result=digest(test["counts"]),
+                artifacts=digest(files), cache=digest(raw["restore"]), result=digest(test["counts"]),
                 executed=row["executed"], status=run["conclusion"], issues=issues, origin=f"{REPO}/{run_id}/1/{job['id']}",
                 rust=full["rust"]["seconds"], rust_us=full["rust"]["duration_us"], runner=cost, wall=end-trigger,
                 queue=intervals(waits)["seconds"], evidence=details)
@@ -174,13 +175,12 @@ def sample(item, sha):
 
 pairs = [[sample(a, BASE), sample(b, CANDIDATE)] for a,b in PAIRS]
 for side in zip(*pairs):
-    if len({digest(s["evidence"]["linked"]) for s in side}) != 1:
+    if len({s["artifacts"] for s in side}) != 1:
         for s in side:
-            s["issues"].append("unstable-linked-programs")
+            s["issues"].append("unstable-programs")
 for left, right in pairs:
-    a,b = left["evidence"]["linked"], right["evidence"]["linked"]
-    if set(a) != set(b) or any(a[k] == b[k] for k in a):
-        left["issues"].append("unexpected-profile-impact")
+    if left["evidence"]["files"] != right["evidence"]["files"]:
+        left["issues"].append("different-programs")
 result = paired(pairs)
 print(result["summary"])
 with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
