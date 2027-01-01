@@ -27,7 +27,7 @@ jobs:
           git fetch --depth=2 --no-tags origin b2faaf6d2bbd0462f6c28f2b204f5b790e4420a8
           test "$(git rev-parse FETCH_HEAD~1)" = 40e2dd727a5548265ba3c00c291cfb3629b56213
           test "$(git diff --name-only FETCH_HEAD~1 FETCH_HEAD)" = .cargo/config.toml
-          git show FETCH_HEAD~1:.cargo/config.toml | sed 's/target-xtask --$/target-xtask --config profile.dev.package.sha2.opt-level=3 --/' > "$RUNNER_TEMP/expected"
+          git show FETCH_HEAD~1:.cargo/config.toml | sed 's/target-xtask --"$/target-xtask --config profile.dev.package.sha2.opt-level=3 --"/' > "$RUNNER_TEMP/expected"
           git show FETCH_HEAD:.cargo/config.toml | cmp "$RUNNER_TEMP/expected" -
       - name: 用主仓锁定的 serde_json 核对原始报告读写
         working-directory: cm
