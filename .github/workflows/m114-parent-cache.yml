@@ -1,0 +1,57 @@
+name: CM 父代编译缓存只读盘点
+
+on:
+  push:
+    branches: [validation/m1-14-parent-102e6fd]
+
+permissions:
+  contents: read
+
+cache-mode: none
+
+jobs:
+  measure:
+    runs-on: ubuntu-26.04
+    container: quay.io/pypa/manylinux_2_28_x86_64@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+        working-directory: cm
+    env:
+      PARENT_SHA: 102e6fdeba5e219b2f0af4404779e156955b2911
+      CM_TEST_COLD: "true"
+      CM_CI_DOCKER_MEMORY: 16g
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: DS-Dev-Org/CM
+          ref: ${{ env.PARENT_SHA }}
+          persist-credentials: false
+          path: cm
+      - name: 核对父提交、工具链、缓存边界和并行度
+        run: |
+          git config --global --add safe.directory "$(pwd -P)"
+          [[ "$(git rev-parse HEAD)" == "$PARENT_SHA" ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "1492132909" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$AUDITWHEEL_POLICY" == manylinux_2_28 && "$(uname -m)" == x86_64 ]]
+          [[ ! -e "$RUNNER_TEMP/cm-parent-mbx" && ! -e target/ci-programs.json ]]
+          /opt/python/cp312-cp312/bin/python3 -I -B ../audit/audit_parent.py --check
+          sh xtask/src/ci/jobs.sh
+      - name: 从空目录编译标准路父提交
+        env:
+          SCCACHE_CACHE_SIZE: 1536M
+        run: bash xtask/src/ci/setup.sh x86_64-unknown-linux-gnu cargo xtask ci linux-x64 --stage setup,compile --cache sccache
+      - name: 在本次作业内核对编译对象与实际字节
+        run: |
+          python3 -I -B ../audit/audit_parent.py sccache target/ci-sccache
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m114-parent-standard
+          path: cm/parent-audit.json
+          retention-days: 14
+          if-no-files-found: error
